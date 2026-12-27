@@ -1,0 +1,8 @@
+numpy
+pyyaml
+onnxruntime
+# 旧WORLDエンジン(任意)
+pyworld
+setuptools<81
+# AVT実験エンジン(任意)
+torch
