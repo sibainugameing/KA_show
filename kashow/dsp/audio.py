@@ -24,10 +24,19 @@ def read_wav(p):
         x = (v-((v&0x800000)<<1)).astype(np.float32)/2**23
     else: x = np.frombuffer(data,f"<i{bits//8}").astype(np.float32)/2**(bits-1)
     x = x.reshape(-1,ch).mean(1)
-    if sr != SR:  # FFTによる帯域制限リサンプル
-        n = int(round(len(x)*SR/sr))
-        x = np.fft.irfft(np.fft.rfft(x), n)*(n/max(len(x),1))
-    return x.astype(np.float32)
+    return resample(x.astype(np.float32), sr)
+
+def resample(x, sr, taps=16):
+    """窓関数付きsinc補間(帯域制限)。全体FFTのような端の回り込みが無い"""
+    if sr == SR or not len(x): return x.astype(np.float32)
+    cut = min(1., SR/sr); half = int(np.ceil(taps/cut)); n = int(round(len(x)*SR/sr))
+    pad = np.pad(x, (half, half+2)); out = np.empty(n, np.float32); k = np.arange(-half+1, half+1)
+    for a in range(0, n, 65536):
+        t = np.arange(a, min(a+65536,n))*(sr/SR); base = np.floor(t).astype(int)
+        d = (t-base)[:,None]-k
+        h = cut*np.sinc(cut*d)*(.5+.5*np.cos(np.pi*np.clip(d/half,-1,1)))
+        out[a:a+len(t)] = (pad[np.minimum(base[:,None]+k+half, len(pad)-1)]*h).sum(1)
+    return out
 
 def melbank():
     mel = lambda f: 2595*np.log10(1+f/700)

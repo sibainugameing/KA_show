@@ -17,7 +17,7 @@ table{border-collapse:collapse;width:100%;font-size:12px}td,th{border-bottom:1px
 <h2>学習（任意）</h2><input id="steps" type="number" value="1500" min="1" aria-label="ステップ数"><button onclick="run('train',{steps:+$('steps').value})">接続を学習</button></aside>
 <main>
 <div class="bar"><label>UST / USTX <input type="file" id="ust" accept=".ust,.ustx"></label><label>テンポ <input id="tempo" type="number" value="120" min="20" style="width:80px" onchange="retime()"></label>
-<label>ビブラート <input id="vib" type="number" value="15" style="width:65px"></label><button class="go" onclick="sing()">歌わせる</button></div>
+<label>ビブラート <input id="vib" type="number" value="15" style="width:65px"></label><label><input type="checkbox" id="clean" checked>ノイズ除去</label><label><input type="checkbox" id="refine" checked>学習した補正</label><button class="go" onclick="sing()">歌わせる</button></div>
 <div class="bar"><label>歌詞 <input id="lyric" style="width:90px" oninput="edit('lyric',this.value)"></label><label>拍 <input id="beats" type="number" step="0.125" min="0.125" style="width:80px" onchange="edit('dur',this.value*60/bpm)"></label>
 <button onclick="add(60)">＋音符</button><button onclick="add(null)">＋休符</button><button onclick="del()">削除</button><small>音符は上下にドラッグで音程変更</small></div>
 <div id="wrap"><canvas id="roll"></canvas></div>
@@ -31,7 +31,7 @@ async function api(u,body,raw){const r=await fetch(u,{method:'POST',headers:{'X-
 const run=(k,o)=>api('/'+k,{name:$('name').value,...o});
 async function imp(){let p=$('path').value;const f=$('zip').files[0];if(f)p=(await api('/upload',f,true)).path;await run('import',{path:p})}
 async function scan(){const j=await api('/scan',{path:$('singers').value});$('found').replaceChildren(new Option(j.list.length+'件',''),...j.list.map(p=>new Option(p.split(/[\\/]/).pop(),p)))}
-function sing(){run('synth',{notes,vib:+$('vib').value})}
+function sing(){run('synth',{notes,vib:+$('vib').value,clean:$('clean').checked,refine:$('refine').checked})}
 async function labels(){const r=await fetch('/labels?name='+encodeURIComponent($('name').value));const t=document.createElement('table');
 if(r.ok){const rows=(await r.json()).labels;[['エイリアス','オフセット','固定範囲','先行発声','オーバーラップ'],...rows.map(e=>[e.alias,e.offset,e.fixed,e.pre,e.overlap])].forEach(a=>{const tr=t.insertRow();a.forEach(v=>tr.insertCell().textContent=v)})}$('labels').replaceChildren(t)}
 function layout(){let t=0;return notes.map(n=>{const x=t*PX;t+=n.dur;return{n,x,w:n.dur*PX}})}

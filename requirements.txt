@@ -1,5 +1,5 @@
-numpy
-pyyaml
-onnxruntime
-# 接続の学習(任意)を使う場合
-torch
+numpy==2.5.4
+pyyaml==6.0.3
+onnxruntime==1.32.0
+# 接続の学習(任意)
+torch==2.16.0

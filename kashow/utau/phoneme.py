@@ -9,6 +9,8 @@ CONS = ["","k","s","t","n","h","m","r","g","z","d","b","p","y","w","v","sh","ch"
 CONS += [c+"y" for c in CONS[1:13]]
 VOWS = ["-","a","i","u","e","o","N"]
 
+TABLE.update({"し":("sh","i"),"ち":("ch","i"),"つ":("ts","u"),"じ":("j","i"),"ぢ":("j","i"),"ふ":("f","u"),"づ":("z","u")})
+
 def phon(alias):
     """エイリアス/歌詞 → (子音, 母音)。VCV・CVVC・ローマ字に対応"""
     last = (alias.strip().split() or [""])[-1]

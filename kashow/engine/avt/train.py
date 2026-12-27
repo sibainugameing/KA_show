@@ -24,7 +24,7 @@ def make_pairs(db, seg, rng):
         prev = {"n":"N"}.get(head,head)                # 連続音の直前母音
         donors = [k for k,d in enumerate(E) if k!=i and d["v"]==prev] or [k for k in range(len(E)) if k!=i and E[k]["v"] in VOWS[1:]]
         same = [k for k,d in enumerate(E) if k!=i and d["c"]==e["c"] and d["v"]==e["v"] and " " not in d["alias"].lstrip("- ")]
-        if not donors: continue
+        if not donors or head == "-": continue       # 出だしの録音には補正を使わない
         d = int(rng.choice(donors)); vowel = mags[d][min(frame(E[d]["fixed"]),len(mags[d])-1):]
         body = target.copy()
         if same:                                       # 単独音を先行発声の位置で重ねる
@@ -63,7 +63,7 @@ def train(name, steps, log):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = Trajectory().to(device); opt = torch.optim.AdamW(model.parameters(), 5e-4)
     with torch.no_grad(): base = best = float(error(model,val))
-    path = ROOT/name/"trajectory.pt"; path.unlink(missing_ok=True)
+    path = ROOT/name/"trajectory3.pt"; new = path.with_suffix(".new"); new.unlink(missing_ok=True)
     log(f"補正なしの誤差 {base:.3f}（これを下回った場合だけ補正を採用）")
     for step in range(1,steps+1):
         batch = []
@@ -73,6 +73,9 @@ def train(name, steps, log):
         torch.nn.utils.clip_grad_norm_(model.parameters(),1.); opt.step()
         if step%100==0 or step==steps:
             with torch.no_grad(): now = float(error(model,val))
-            if now < best: best = now; torch.save(model.state_dict(), path)
+            if now < best: best = now; torch.save(model.state_dict(), new)
             log(f"学習 {step}/{steps}　検証誤差 {now:.3f}（最良 {best:.3f} / 補正なし {base:.3f}）", step/steps)
-    log("補正モデルを保存しました" if path.exists() else "改善しなかったため、補正なしで生成します")
+    if new.exists():
+        if path.exists(): path.replace(path.with_suffix(".bak"))
+        new.replace(path); log("補正モデルを保存しました（以前のモデルは .bak に残しています）")
+    else: log("改善しなかったため、以前の状態のまま変更していません")

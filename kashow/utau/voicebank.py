@@ -103,7 +103,9 @@ def import_bank(src, name, log):
 
 def load_bank(name):
     d = ROOT/name
-    return json.loads((d/"db.json").read_text(encoding="utf-8")), dict(np.load(d/"segments.npz"))
+    db = json.loads((d/"db.json").read_text(encoding="utf-8"))
+    for e in db["entries"]: e["c"], e["v"] = phon(e["alias"])   # 古いデータにも新しい音素定義を使う
+    return db, dict(np.load(d/"segments.npz"))
 
 def search(db, lyric, prev, num):
     """(anchor番号, 信頼度)。prefix.map → VCV → 単独音 → 近い音素の順"""

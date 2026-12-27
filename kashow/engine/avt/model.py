@@ -15,4 +15,6 @@ class Trajectory(nn.Module):
         x = torch.cat([(mel.mT+5)/3, self.c(cons).mT, self.v(vow).mT, join[:,None]],1)
         x = self.inp(x)
         for b in self.blocks: x = x+F.glu(b(x),1)
-        return mel+(self.out(x)*3).mT*join[...,None]
+        delta = (torch.tanh(self.out(x))*2).mT
+        delta = torch.where(mel < -9, delta.clamp(max=0), delta)   # 無音に音を足さない
+        return mel+delta*join[...,None]

@@ -25,7 +25,7 @@ def add_vc(db, notes):
     return out
 
 def refine(name, mel, cons, vow, join):
-    path = ROOT/name/"trajectory.pt"
+    path = ROOT/name/"trajectory3.pt"
     if not path.exists(): return mel, False
     import torch
     from .avt.model import Trajectory
@@ -34,14 +34,19 @@ def refine(name, mel, cons, vow, join):
         out = model(*(torch.from_numpy(a)[None] for a in (mel,cons,vow,join)))
     return out[0].numpy(), True
 
-def synth(name, notes, vibrato=15):
+def synth(name, notes, vibrato=15, use_refine=True, clean=True):
     if not notes or all(n["num"] is None for n in notes): raise ValueError("歌う音符がありません")
     db,seg = load_bank(name)
     if "pre" not in db["entries"][0]: raise ValueError("旧版のデータです。読み込み直してください")
     units,total,warnings = arrange(db, add_vc(db,notes), search, phon)
-    mel,f0,lead,cons,vow,join = build(units,total,seg,notes,vibrato)
-    mel,refined = refine(name,mel,cons,vow,join)
-    y = np.nan_to_num(decode(mel,f0)); y *= min(1., .97/(np.abs(y).max()+1e-9))
+    mel,f0,lead,cons,vow,join = build(units,total,seg,notes,vibrato,clean)
+    refined = False
+    if use_refine: mel,refined = refine(name,mel,cons,vow,join)
+    y = np.nan_to_num(decode(mel,f0))
+    # 無音区間にボコーダーが出す雑音を消す(前後は約12msでなめらかに)
+    gate = (mel.max(1) > -8.5).astype(float)
+    gate = np.convolve(np.maximum(gate, np.r_[gate[1:],0]), np.ones(3)/3, "same")
+    y *= np.interp(np.arange(len(y))/len(y)*len(gate), np.arange(len(gate))+.5, gate); y *= min(1., .97/(np.abs(y).max()+1e-9))
     buf = io.BytesIO()
     with wave.open(buf,"wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y*32767).astype("<i2").tobytes())

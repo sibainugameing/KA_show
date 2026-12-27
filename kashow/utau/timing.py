@@ -5,7 +5,7 @@ def arrange(db, notes, search, phon):
     units, t, prev, warnings = [], 0., "-", []
     for n in notes:
         lyric, num, dur = n["lyric"], n["num"], n["dur"]
-        if num is None: prev = "-"; t += dur; continue
+        if num is None or lyric == "っ": prev = "-"; t += dur; continue   # 休符・促音は無音
         if lyric in ("+","ー","-") and units and abs(units[-1]["off"]-t) < 1e-6:
             u = units[-1]; u["pitches"].append((t,num)); u["off"] = t+dur; t += dur; continue
         if lyric in ("+","ー","-"): lyric = "あ"
@@ -16,12 +16,13 @@ def arrange(db, notes, search, phon):
         prev = v; t += dur
     for k,u in enumerate(units):
         e, n = u["e"], u["note"]; speed = 2**(n.get("vel",100)/100-1)
-        pre = max(n.get("pre", e["pre"]/1000/speed), 0); ovl = n.get("ovl", e["overlap"]/1000/speed)
+        # 子音速度は先行発声・オーバーラップの指定値にも掛かる
+        pre = max(n.get("pre", e["pre"]/1000)/speed, 0); ovl = n.get("ovl", e["overlap"]/1000)/speed
         stp = n.get("stp", 0.); p = units[k-1] if k else None
-        if p and u["on"]-p["off"] < pre:   # 前の音が短い場合は自動で詰める
-            gap = u["on"]-p["off"]; room = gap+(p["off"]-p["on"])/2
+        if p:   # UTAUの自動調整: 前が音符なら長さの半分、休符なら休符の長さまで
+            gap = u["on"]-p["off"]; room = gap if gap > 1e-6 else (p["off"]-p["pitches"][-1][0])/2
             if pre-ovl > room > 0:
-                r = room/(pre-ovl); stp += pre*(1-r); pre *= r; ovl *= r
+                r = room/(pre-ovl); stp += pre*(1-r)*speed; pre *= r; ovl *= r
         u.update(pre=pre, ovl=min(max(ovl,0),pre+u["off"]-u["on"]), stp=stp, speed=speed, start=u["on"]-pre)
     for k,u in enumerate(units):
         nx = units[k+1] if k+1 < len(units) else None

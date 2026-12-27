@@ -31,7 +31,7 @@ def job(kind, q):
             from ..engine.avt.train import train
             train(name,max(1,int(q["steps"])),log)
         else:
-            r = synth(name,q["notes"],float(q.get("vib",15)))
+            r = synth(name,q["notes"],float(q.get("vib",15)),bool(q.get("refine",True)),bool(q.get("clean",True)))
             for w in r["warnings"]: log(w)
             log(f"生成 {r['seconds']:.1f}秒 / 学習済み補正: {'あり' if r['refined'] else 'なし'}")
             STATE["wav"] = name; STATE["done"] = time.time(); STATE["units"] = r["units"]; STATE["lead"] = r["lead"]
