@@ -3,8 +3,8 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 from ..config import ROOT
-from ..utau.voicebank import import_bank, scan_singers
-from ..utau.score import parse_ustx
+from ..utau.voicebank import import_bank, scan_singers, load_bank
+from ..utau.score import parse_ustx, parse_score
 from ..utau.ust import parse_ust
 from ..engine.render import synth
 
@@ -29,13 +29,12 @@ def job(kind, q):
             import_bank(q["path"].strip().strip('"'),name,log)
         elif kind=="train":
             from ..engine.avt.train import train
-            train(name,max(1,int(q["steps"])),log,safe(q["base"]) if q.get("base") else None)
+            train(name,max(1,int(q["steps"])),log)
         else:
-            r = synth(name,q["score"],max(20.,min(400.,float(q["tempo"]))),q.get("engine","nsf"),
-                      float(q["vib"]),float(q.get("attack",3)),float(q.get("bright",2)),bool(q["anchor"]),q.get("notes"))
+            r = synth(name,q["notes"],float(q.get("vib",15)))
             for w in r["warnings"]: log(w)
-            log(f"生成 {r['seconds']:.1f}秒（冒頭の先行発声 {r['lead']*1000:.0f}ms）")
-            STATE["wav"] = name; STATE["done"] = time.time()
+            log(f"生成 {r['seconds']:.1f}秒 / 学習済み補正: {'あり' if r['refined'] else 'なし'}")
+            STATE["wav"] = name; STATE["done"] = time.time(); STATE["units"] = r["units"]; STATE["lead"] = r["lead"]
         log("完了",1)
     except Exception as e:
         traceback.print_exc(); log(f"エラー: {e}")
@@ -54,6 +53,11 @@ class Handler(BaseHTTPRequestHandler):
         if u.path=="/status":
             names = [p.parent.name for p in ROOT.glob("*/db.json")]
             return s.send({**STATE,"names":names})
+        if u.path=="/labels":
+            n = parse_qs(u.query).get("name",[""])[0]
+            if re.fullmatch(r"[\w\-]{1,40}",n) and (ROOT/n/"db.json").exists():
+                keys = ("alias","offset","fixed","pre","overlap")
+                return s.send({"labels":[{k:e.get(k) for k in keys} for e in load_bank(n)[0]["entries"]]})
         if u.path=="/wav":
             n = parse_qs(u.query).get("name",[""])[0]
             f = ROOT/n/"output.wav"
@@ -67,7 +71,10 @@ class Handler(BaseHTTPRequestHandler):
             if n > 2e9: raise ValueError("ファイルが大きすぎます")
             body = s.rfile.read(n)
             if s.path=="/ust": return s.send(parse_ust(body))
-            if s.path=="/ustx": return s.send(parse_ustx(body))
+            if s.path=="/ustx":
+                j = parse_ustx(body)
+                j["notes"] = [dict(lyric=l,num=n,dur=d,vol=v) for l,n,d,v in parse_score(j["score"],j["tempo"])]
+                return s.send(j)
             if s.path=="/scan": return s.send({"list":scan_singers(json.loads(body)["path"])})
             if s.path=="/upload":
                 ROOT.mkdir(exist_ok=True); p = ROOT/f"upload_{int(time.time()*1000)}.zip"; p.write_bytes(body)

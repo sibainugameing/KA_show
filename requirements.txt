@@ -1,8 +1,5 @@
 numpy
 pyyaml
 onnxruntime
-# 旧WORLDエンジン(任意)
-pyworld
-setuptools<81
-# AVT実験エンジン(任意)
+# 接続の学習(任意)を使う場合
 torch
